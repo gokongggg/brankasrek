@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>BrankasRek - Penyimpan Nomor Rekening</title>
+    
+    <!-- PWA & iOS Web App Meta Tags -->
+    <meta name="application-name" content="BrankasRek">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BrankasRek">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+    <meta name="description" content="Aplikasi penyimpan daftar nama dan nomor rekening bank offline-first dengan dukungan sinkronisasi Google Sheets.">
+
+    <!-- Dynamic Inline Manifest & Icon via Script -->
+    <link id="pwa-manifest" rel="manifest">
+    <link id="apple-touch-icon" rel="apple-touch-icon">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Custom Scrollbar & Safe Area Insets for iOS/Mobile */
+        body {
+            font-family: 'Inter', sans-serif;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Smooth transitions */
+        .card-hover {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .card-hover:active {
+            transform: scale(0.99);
+        }
+
+        /* PIN Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-blue-500 selection:text-white">
+
+    <!-- ==================== LOCK SCREEN (PIN SECURITY) ==================== -->
+    <div id="lock-screen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 hidden">
+        <div class="w-full max-w-xs flex flex-col items-center text-center">
+            <div class="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 mb-5 shadow-lg shadow-blue-500/10">
+                <i data-lucide="shield-lock" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-1">BrankasRek Terkunci</h2>
+            <p id="lock-subtitle" class="text-sm text-slate-400 mb-6">Masukkan 4 digit PIN keamanan Anda</p>
+
+            <!-- PIN Dots -->
+            <div id="pin-dots" class="flex gap-4 mb-8">
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-600 transition-all duration-150"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-600 transition-all duration-150"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-600 transition-all duration-150"></div>
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-slate-600 transition-all duration-150"></div>
+            </div>
+
+            <!-- Numeric Keypad -->
+            <div class="grid grid-cols-3 gap-3 w-full max-w-[260px]">
+                <button type="button" onclick="enterPinDigit('1')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">1</button>
+                <button type="button" onclick="enterPinDigit('2')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">2</button>
+                <button type="button" onclick="enterPinDigit('3')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">3</button>
+                <button type="button" onclick="enterPinDigit('4')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">4</button>
+                <button type="button" onclick="enterPinDigit('5')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">5</button>
+                <button type="button" onclick="enterPinDigit('6')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">6</button>
+                <button type="button" onclick="enterPinDigit('7')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">7</button>
+                <button type="button" onclick="enterPinDigit('8')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">8</button>
+                <button type="button" onclick="enterPinDigit('9')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">9</button>
+                <div class="h-14"></div>
+                <button type="button" onclick="enterPinDigit('0')" class="h-14 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:bg-blue-600 text-white text-xl font-semibold transition">0</button>
+                <button type="button" onclick="backspacePin()" class="h-14 rounded-2xl bg-slate-800/40 hover:bg-slate-700/60 text-slate-300 flex items-center justify-center transition" aria-label="Hapus digit">
+                    <i data-lucide="delete" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== HEADER / NAVBAR ==================== -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="wallet-cards" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-none">BrankasRek</h1>
+                    <p id="header-sync-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block">Penyimpan Rekening Offline-First</p>
+                </div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex items-center gap-1 sm:gap-2">
+                <!-- Quick Sync Button (visible when sync URL configured) -->
+                <button id="btn-header-sync" onclick="syncWithGoogleSheets()" title="Sinkronkan Sekarang dengan Google Sheets" class="hidden relative p-2.5 rounded-xl text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition">
+                    <i id="icon-header-sync" data-lucide="refresh-cw" class="w-5 h-5"></i>
+                    <span id="unsynced-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" title="Ada perubahan lokal belum disinkronkan"></span>
+                </button>
+
+                <!-- Toggle Masking -->
+                <button id="btn-toggle-mask" onclick="toggleMasking()" title="Sembunyikan/Tampilkan Nomor Rekening" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i id="icon-mask" data-lucide="eye" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Lock App Now (visible if PIN is active) -->
+                <button id="btn-lock-now" onclick="lockApp()" title="Kunci Aplikasi Sekarang" class="hidden p-2.5 rounded-xl text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition">
+                    <i data-lucide="lock" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Backup / Settings / Sync Modal Trigger -->
+                <button onclick="openSettingsModal()" title="Pengaturan, Sinkronisasi &amp; Backup" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button onclick="toggleTheme()" title="Ganti Tema Terang/Gelap" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i id="icon-theme" data-lucide="moon" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Add Button (Desktop) -->
+                <button onclick="openAccountModal()" class="hidden sm:inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm shadow-blue-600/20 transition ml-1">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Tambah Rekening</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 pb-24 sm:pb-10">
+        
+        <!-- PWA Install Prompt Banner (Dismissible) -->
+        <div id="pwa-banner" class="hidden mb-5 p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="smartphone" class="w-5 h-5"></i>
+                </div>
+                <div class="text-xs sm:text-sm">
+                    <p class="font-semibold text-slate-800 dark:text-slate-200">Pasang di Layar Utama</p>
+                    <p id="pwa-banner-text" class="text-slate-600 dark:text-slate-400">Akses instan tanpa internet di iOS, Android, Windows &amp; Mac.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-pwa-install" onclick="triggerPwaInstall()" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition">Install</button>
+                <button onclick="dismissPwaBanner()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="space-y-3 mb-6">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <!-- Real-time Search Bar -->
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        oninput="handleSearch()" 
+                        placeholder="Cari nama pemilik, bank, no. rekening, atau catatan..." 
+                        class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition placeholder:text-slate-400"
+                    >
+                    <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Bank Filter Dropdown -->
+                <div class="sm:w-48">
+                    <select id="bank-filter" onchange="renderAccounts()" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition">
+                        <option value="ALL">Semua Bank / E-Wallet</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Category Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-pills">
+                <button onclick="setCategoryFilter('ALL')" data-cat="ALL" class="cat-pill active px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0">
+                    Semua (<span id="count-all">0</span>)
+                </button>
+                <button onclick="setCategoryFilter('Pribadi')" data-cat="Pribadi" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    Pribadi
+                </button>
+                <button onclick="setCategoryFilter('Keluarga')" data-cat="Keluarga" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    Keluarga
+                </button>
+                <button onclick="setCategoryFilter('Vendor/Supplier')" data-cat="Vendor/Supplier" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    Vendor/Supplier
+                </button>
+                <button onclick="setCategoryFilter('Bisnis')" data-cat="Bisnis" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    Bisnis
+                </button>
+                <button onclick="setCategoryFilter('Lainnya')" data-cat="Lainnya" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+                    Lainnya
+                </button>
+            </div>
+        </div>
+
+        <!-- Account Cards Grid -->
+        <div id="accounts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Cards injected via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-16 px-4">
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 mb-4">
+                <i data-lucide="credit-card" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200 mb-1" id="empty-title">Belum ada nomor rekening tersimpan</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-6" id="empty-desc">Simpan nomor rekening bank atau e-wallet Anda agar mudah disalin kapan saja, bahkan tanpa koneksi internet.</p>
+            <button onclick="openAccountModal()" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-5 py-2.5 rounded-xl shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Tambah Rekening Pertama</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Floating Action Button (Mobile) -->
+    <button onclick="openAccountModal()" aria-label="Tambah Rekening" class="sm:hidden fixed right-5 bottom-6 z-30 w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center transition">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT REKENING ==================== -->
+    <div id="account-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h2 id="modal-title" class="font-bold text-base">Tambah Rekening Baru</h2>
+                <button onclick="closeAccountModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="account-form" onsubmit="saveAccount(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="acc-id">
+
+                <!-- Nama Pemilik -->
+                <div>
+                    <label for="acc-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nama Pemilik Rekening <span class="text-red-500">*</span></label>
+                    <input type="text" id="acc-name" required placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                </div>
+
+                <!-- Nama Bank / E-Wallet -->
+                <div>
+                    <label for="acc-bank" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nama Bank / E-Wallet <span class="text-red-500">*</span></label>
+                    <input type="text" id="acc-bank" list="bank-suggestions" required placeholder="Pilih atau ketik nama bank (misal: BCA, Mandiri, GoPay)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                    <datalist id="bank-suggestions">
+                        <option value="BCA">
+                        <option value="Bank Mandiri">
+                        <option value="BRI">
+                        <option value="BNI">
+                        <option value="BSI (Bank Syariah Indonesia)">
+                        <option value="CIMB Niaga">
+                        <option value="Bank Danamon">
+                        <option value="Bank Permata">
+                        <option value="Bank Jago">
+                        <option value="SeaBank">
+                        <option value="Blu by BCA Digital">
+                        <option value="Jenius (BTPN)">
+                        <option value="Bank Mega">
+                        <option value="OCBC NISP">
+                        <option value="Panin Bank">
+                        <option value="GoPay">
+                        <option value="OVO">
+                        <option value="DANA">
+                        <option value="ShopeePay">
+                    </datalist>
+                </div>
+
+                <!-- Nomor Rekening -->
+                <div>
+                    <label for="acc-number" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nomor Rekening / Nomor HP E-Wallet <span class="text-red-500">*</span></label>
+                    <input type="text" id="acc-number" inputmode="numeric" required placeholder="Contoh: 081234567890 atau 1234567890" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                </div>
+
+                <!-- Kategori / Label -->
+                <div>
+                    <label for="acc-category" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Kategori / Label</label>
+                    <select id="acc-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500">
+                        <option value="Pribadi">Pribadi</option>
+                        <option value="Keluarga">Keluarga</option>
+                        <option value="Vendor/Supplier">Vendor/Supplier</option>
+                        <option value="Bisnis">Bisnis</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+
+                <!-- Catatan Opsional -->
+                <div>
+                    <label for="acc-note" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Catatan Opsional</label>
+                    <textarea id="acc-note" rows="2" placeholder="Misal: Rekening gaji, bayar tagihan listrik, cabang Sudirman..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeAccountModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">Simpan Rekening</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PENGATURAN, SINKRONISASI & BACKUP ==================== -->
+    <div id="settings-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="font-bold text-base">Pengaturan, Sinkronisasi &amp; Backup</h2>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-6 max-h-[82vh] overflow-y-auto">
+                <!-- Section 0: Sinkronisasi Google Sheets -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="cloud-cog" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Sinkronisasi Google Sheets</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Data disimpan lokal secara instan; sinkronkan ke cloud sesuai kebutuhan.</p>
+                        </div>
+                        <span id="sync-status-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                            Belum dikonfigurasi
+                        </span>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <!-- Web App URL -->
+                        <div>
+                            <label for="sync-url-input" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Google Apps Script Web App URL</label>
+                            <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-blue-500">
+                        </div>
+
+                        <!-- Secret Token -->
+                        <div>
+                            <label for="sync-token-input" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Secret Token</label>
+                            <div class="relative flex items-center">
+                                <input type="password" id="sync-token-input" placeholder="Masukkan token rahasia Anda" class="w-full pl-3 pr-9 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-blue-500">
+                                <button type="button" onclick="toggleTokenVisibility()" title="Tampilkan/Sembunyikan Token" class="absolute right-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                    <i id="icon-token-eye" data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Granular Auto-Sync Toggles -->
+                        <div class="space-y-2.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                            <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                                <div>
+                                    <span class="block text-xs font-medium text-slate-700 dark:text-slate-200">Auto-Sync Saat Simpan / Hapus</span>
+                                    <span class="block text-[11px] text-slate-500 dark:text-slate-400">Otomatis unggah perubahan saat menambah, mengedit, atau menghapus rekening.</span>
+                                </div>
+                                <input type="checkbox" id="sync-onchange-toggle" class="w-4 h-4 rounded accent-blue-600 cursor-pointer shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                                <div>
+                                    <span class="block text-xs font-medium text-slate-700 dark:text-slate-200">Auto-Sync Saat Membuka Aplikasi</span>
+                                    <span class="block text-[11px] text-slate-500 dark:text-slate-400">Nonaktifkan agar aplikasi langsung siap pakai tanpa sync saat dibuka (maks. 1x per 5 menit jika aktif).</span>
+                                </div>
+                                <input type="checkbox" id="sync-onopen-toggle" class="w-4 h-4 rounded accent-blue-600 cursor-pointer shrink-0">
+                            </label>
+                        </div>
+
+                        <!-- Status & Last Sync Info Box -->
+                        <div id="sync-detail-box" class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px] space-y-1">
+                            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                                <span>Terakhir sinkron:</span>
+                                <span id="sync-last-time" class="font-medium text-slate-700 dark:text-slate-200">Belum pernah</span>
+                            </div>
+                            <div id="sync-status-message" class="text-slate-600 dark:text-slate-300 break-words">
+                                Isi URL &amp; Token lalu simpan konfigurasi untuk mulai sinkronisasi.
+                            </div>
+                        </div>
+
+                        <!-- Save Config & Sync Now Buttons -->
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button type="button" onclick="saveSyncSettingsFromModal()" class="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition">
+                                Simpan Konfigurasi
+                            </button>
+                            <button type="button" id="btn-sync-now" onclick="handleSyncNowButton()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition">
+                                <i id="icon-sync-now" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span id="label-sync-now">Sync Sekarang</span>
+                            </button>
+                        </div>
+
+                        <!-- iOS Home Screen Persistent Link Helper -->
+                        <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                            <button type="button" onclick="copyPersistentAppLink()" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 text-xs font-semibold transition">
+                                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                <span>Salin Link Permanen untuk iOS Home Screen</span>
+                            </button>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                Tip iOS: Buka link ini di Safari lalu pilih <strong>Bagikan &rarr; Tambah ke Layar Utama</strong> agar URL &amp; Token tidak pernah diminta ulang saat membuka aplikasi.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100 dark:border-slate-800">
+
+                <!-- Section 1: Keamanan PIN -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="shield" class="w-4 h-4 text-blue-600"></i>
+                                <span>Kunci PIN Keamanan</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kunci aplikasi saat dibuka di perangkat ini.</p>
+                        </div>
+                        <span id="pin-status-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Nonaktif</span>
+                    </div>
+
+                    <div id="pin-setup-box" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <div class="flex gap-2">
+                            <input type="password" id="new-pin-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="Masukkan 4 digit PIN baru" class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono tracking-widest focus:outline-none focus:border-blue-500">
+                            <button type="button" onclick="savePin()" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">Pasang PIN</button>
+                        </div>
+                        <button id="btn-remove-pin" type="button" onclick="removePin()" class="hidden w-full py-2 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+                            Hapus / Nonaktifkan PIN
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100 dark:border-slate-800">
+
+                <!-- Section 2: Ekspor & Impor Data -->
+                <div class="space-y-3">
+                    <div>
+                        <h3 class="text-sm font-semibold flex items-center gap-2">
+                            <i data-lucide="arrow-left-right" class="w-4 h-4 text-blue-600"></i>
+                            <span>Ekspor &amp; Impor File (Cadangan Lokal)</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Simpan cadangan file JSON/CSV secara lokal di perangkat Anda.</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="exportData('json')" class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition">
+                            <i data-lucide="file-json" class="w-4 h-4 text-blue-500"></i>
+                            <span>Ekspor JSON</span>
+                        </button>
+                        <button type="button" onclick="exportData('csv')" class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i>
+                            <span>Ekspor CSV</span>
+                        </button>
+                    </div>
+
+                    <div>
+                        <label for="import-file" class="flex items-center justify-center gap-2 w-full p-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer transition">
+                            <i data-lucide="upload" class="w-4 h-4 text-blue-500"></i>
+                            <span>Impor / Pulihkan File Backup (JSON / CSV)</span>
+                        </label>
+                        <input type="file" id="import-file" accept=".json,.csv" onchange="importData(event)" class="hidden">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: KONFIRMASI HAPUS (CUSTOM DIALOG) ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-bold text-base mb-1">Hapus Rekening Ini?</h3>
+            <p id="confirm-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-5">Data rekening yang dihapus tidak dapat dikembalikan kecuali Anda memiliki file backup.</p>
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Batal</button>
+                <button type="button" id="btn-confirm-delete" class="flex-1 py-2.5 rounded-xl text-xs font-medium bg-red-600 hover:bg-red-700 text-white transition">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-200">
+        <div class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 text-xs sm:text-sm font-medium whitespace-nowrap">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0"></i>
+            <span id="toast-message">Nomor rekening disalin!</span>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // Storage Keys
+        const STORAGE_KEYS = {
+            ACCOUNTS: 'brankasrek_accounts_v1',
+            THEME: 'brankasrek_theme',
+            MASKED: 'brankasrek_masked',
+            PIN: 'brankasrek_pin',
+            PWA_DISMISSED: 'brankasrek_pwa_dismissed',
+            SYNC_CONFIG: 'brankasrek_sync_config_v1',
+            SYNC_META: 'brankasrek_sync_meta_v1'
+        };
+
+        // Minimum interval (5 minutes) between automatic startup syncs when syncOnOpen is enabled
+        const STARTUP_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+
+        // App State
+        let accounts = []; // Includes soft-deleted items (deleted: true) for accurate sync merging
+        let currentCategory = 'ALL';
+        let isMasked = false;
+        let currentPinInput = '';
+        let deleteTargetId = null;
+        let deferredPrompt = null;
+        let toastTimeout = null;
+        let isSyncing = false;
+
+        // Bank Badge Color Mapping
+        const BANK_COLORS = {
+            'bca': 'bg-blue-600 text-white',
+            'mandiri': 'bg-amber-500 text-slate-950',
+            'bank mandiri': 'bg-amber-500 text-slate-950',
+            'bri': 'bg-sky-700 text-white',
+            'bni': 'bg-orange-600 text-white',
+            'bsi': 'bg-teal-600 text-white',
+            'cimb niaga': 'bg-red-700 text-white',
+            'danamon': 'bg-orange-500 text-white',
+            'bank danamon': 'bg-orange-500 text-white',
+            'permata': 'bg-lime-600 text-white',
+            'bank permata': 'bg-lime-600 text-white',
+            'jago': 'bg-yellow-400 text-slate-950',
+            'bank jago': 'bg-yellow-400 text-slate-950',
+            'seabank': 'bg-orange-500 text-white',
+            'blu': 'bg-cyan-500 text-white',
+            'jenius': 'bg-sky-500 text-white',
+            'gopay': 'bg-sky-500 text-white',
+            'ovo': 'bg-purple-700 text-white',
+            'dana': 'bg-blue-500 text-white',
+            'shopeepay': 'bg-orange-600 text-white'
+        };
+
+        // Helper: Active (non-deleted) accounts
+        function getActiveAccounts() {
+            return accounts.filter(a => !a.deleted);
+        }
+
+        // Helper: Normalize account number as string preserving leading zeros
+        function normalizeAccountNumber(val) {
+            if (val === null || val === undefined) return '';
+            return String(val).trim();
+        }
+
+        // ==================== INITIALIZATION ====================
+        window.addEventListener('DOMContentLoaded', async () => {
+            initTheme();
+            await hydratePersistentStorageForIos();
+            applyConfigFromUrlHash();
+            initPwaSetup();
+            loadState();
+            renderSyncStatusUI();
+            checkSecurityLock();
+            updateBankFilterOptions();
+            renderAccounts();
+            lucide.createIcons();
+
+            // Only auto-sync on app open if user explicitly enabled "syncOnOpen" AND cooldown elapsed
+            const syncCfg = getSyncConfig();
+            const syncMeta = getSyncMeta();
+            const elapsedSinceLastSync = syncMeta.lastSyncAt ? (Date.now() - syncMeta.lastSyncAt) : Infinity;
+
+            if (
+                syncCfg.syncOnOpen &&
+                syncCfg.url &&
+                syncCfg.token &&
+                navigator.onLine &&
+                elapsedSinceLastSync >= STARTUP_SYNC_COOLDOWN_MS
+            ) {
+                syncWithGoogleSheets({ silent: true });
+            }
+        });
+
+        // ==================== iOS PERSISTENT STORAGE & URL HASH CONFIG ====================
+        const IDB_NAME = 'BrankasRekPersistentDB';
+        const IDB_STORE = 'kv_store';
+
+        function openPersistentDB() {
+            return new Promise((resolve) => {
+                if (!window.indexedDB) return resolve(null);
+                try {
+                    const req = indexedDB.open(IDB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(IDB_STORE)) {
+                            db.createObjectStore(IDB_STORE);
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function writePersistentBackup(key, valueStr) {
+            try {
+                const db = await openPersistentDB();
+                if (db) {
+                    await new Promise((resolve) => {
+                        const tx = db.transaction(IDB_STORE, 'readwrite');
+                        tx.objectStore(IDB_STORE).put(valueStr, key);
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    });
+                    db.close();
+                }
+            } catch {}
+
+            try {
+                if ('caches' in window) {
+                    const cache = await caches.open('brankasrek-ios-persist-v1');
+                    await cache.put('/__persist/' + encodeURIComponent(key), new Response(valueStr, {
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+                    }));
+                }
+            } catch {}
+        }
+
+        async function readPersistentBackup(key) {
+            try {
+                const db = await openPersistentDB();
+                if (db) {
+                    const val = await new Promise((resolve) => {
+                        const tx = db.transaction(IDB_STORE, 'readonly');
+                        const req = tx.objectStore(IDB_STORE).get(key);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                    });
+                    db.close();
+                    if (val) return val;
+                }
+            } catch {}
+
+            try {
+                if ('caches' in window) {
+                    const cache = await caches.open('brankasrek-ios-persist-v1');
+                    const res = await cache.match('/__persist/' + encodeURIComponent(key));
+                    if (res) {
+                        const text = await res.text();
+                        if (text) return text;
+                    }
+                }
+            } catch {}
+
+            return null;
+        }
+
+        // Restore localStorage from IndexedDB/CacheStorage if iOS cleared localStorage
+        async function hydratePersistentStorageForIos() {
+            const keysToProtect = [
+                STORAGE_KEYS.SYNC_CONFIG,
+                STORAGE_KEYS.SYNC_META,
+                STORAGE_KEYS.ACCOUNTS,
+                STORAGE_KEYS.PIN,
+                STORAGE_KEYS.THEME,
+                STORAGE_KEYS.MASKED
+            ];
+
+            for (const key of keysToProtect) {
+                const current = localStorage.getItem(key);
+                if (!current) {
+                    const restored = await readPersistentBackup(key);
+                    if (restored) {
+                        localStorage.setItem(key, restored);
+                    }
+                } else {
+                    writePersistentBackup(key, current);
+                }
+            }
+        }
+
+        // Read embedded sync config from URL hash (#cfg=...) if present (ideal for iOS Home Screen bookmarks)
+        function applyConfigFromUrlHash() {
+            try {
+                const hash = window.location.hash || '';
+                const match = hash.match(/cfg=([^&]+)/);
+                if (!match) return;
+
+                const decodedJson = decodeURIComponent(escape(atob(decodeURIComponent(match[1]))));
+                const parsed = JSON.parse(decodedJson);
+                if (parsed && parsed.url && parsed.token) {
+                    const existing = getSyncConfig();
+                    setSyncConfig({
+                        url: String(parsed.url).trim(),
+                        token: String(parsed.token).trim(),
+                        syncOnChange: parsed.syncOnChange !== undefined ? Boolean(parsed.syncOnChange) : existing.syncOnChange,
+                        syncOnOpen: parsed.syncOnOpen !== undefined ? Boolean(parsed.syncOnOpen) : existing.syncOnOpen
+                    });
+                }
+            } catch (e) {
+                console.warn('Gagal membaca konfigurasi dari URL hash:', e);
+            }
+        }
+
+        function buildPersistentAppUrl() {
+            const cfg = getSyncConfig();
+            const baseUrl = window.location.href.split('#')[0];
+            if (!cfg.url || !cfg.token) return baseUrl;
+            const payload = JSON.stringify({
+                url: cfg.url,
+                token: cfg.token,
+                syncOnChange: cfg.syncOnChange,
+                syncOnOpen: cfg.syncOnOpen
+            });
+            const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(payload))));
+            return `${baseUrl}#cfg=${encoded}`;
+        }
+
+        function copyPersistentAppLink() {
+            const urlInput = document.getElementById('sync-url-input');
+            const tokenInput = document.getElementById('sync-token-input');
+            const onChangeToggle = document.getElementById('sync-onchange-toggle');
+            const onOpenToggle = document.getElementById('sync-onopen-toggle');
+
+            if (urlInput && tokenInput && urlInput.value.trim() && tokenInput.value.trim()) {
+                setSyncConfig({
+                    url: urlInput.value.trim(),
+                    token: tokenInput.value.trim(),
+                    syncOnChange: onChangeToggle ? onChangeToggle.checked : false,
+                    syncOnOpen: onOpenToggle ? onOpenToggle.checked : false
+                });
+            }
+
+            const cfg = getSyncConfig();
+            if (!cfg.url || !cfg.token) {
+                showToast('Isi URL & Secret Token terlebih dahulu sebelum menyalin link.');
+                return;
+            }
+
+            const magicUrl = buildPersistentAppUrl();
+            // Update current address bar hash as well so immediate "Add to Home Screen" captures it
+            try {
+                history.replaceState(null, '', magicUrl);
+                initPwaSetup();
+            } catch {}
+            copyText(magicUrl, 'Link permanen iOS disalin! Buka di Safari lalu Add to Home Screen.');
+        }
+
+        // Setup Inline PWA Manifest & SVG Icon
+        function initPwaSetup() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2563eb"/><rect x="96" y="152" width="320" height="208" rx="32" fill="none" stroke="#ffffff" stroke-width="32"/><line x1="96" y1="224" x2="416" y2="224" stroke="#ffffff" stroke-width="32"/><circle cx="168" cy="296" r="20" fill="#ffffff"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+            
+            document.getElementById('apple-touch-icon').href = iconUrl;
+
+            const manifest = {
+                name: "BrankasRek - Penyimpan Nomor Rekening",
+                short_name: "BrankasRek",
+                description: "Penyimpan nama & nomor rekening bank offline-first yang aman.",
+                start_url: buildPersistentAppUrl(),
+                display: "standalone",
+                background_color: "#0f172a",
+                theme_color: "#2563eb",
+                icons: [
+                    { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+                    { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+                ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                if (!localStorage.getItem(STORAGE_KEYS.PWA_DISMISSED)) {
+                    document.getElementById('pwa-banner').classList.remove('hidden');
+                    document.getElementById('btn-pwa-install').classList.remove('hidden');
+                }
+            });
+
+            const isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+            if (isIos && !isStandalone && !localStorage.getItem(STORAGE_KEYS.PWA_DISMISSED)) {
+                document.getElementById('pwa-banner').classList.remove('hidden');
+                document.getElementById('pwa-banner-text').textContent = 'Di Safari iOS: ketuk ikon Bagikan (Share) lalu pilih "Tambah ke Layar Utama".';
+            }
+        }
+
+        async function triggerPwaInstall() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                dismissPwaBanner();
+            }
+            deferredPrompt = null;
+        }
+
+        function dismissPwaBanner() {
+            document.getElementById('pwa-banner').classList.add('hidden');
+            localStorage.setItem(STORAGE_KEYS.PWA_DISMISSED, 'true');
+        }
+
+        // ==================== THEME MANAGEMENT ====================
+        function initTheme() {
+            const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+            const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && systemDark)) {
+                document.documentElement.classList.add('dark');
+                updateThemeIcon(true);
+            } else {
+                document.documentElement.classList.remove('dark');
+                updateThemeIcon(false);
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+            updateThemeIcon(isDark);
+        }
+
+        function updateThemeIcon(isDark) {
+            const icon = document.getElementById('icon-theme');
+            icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        // ==================== STATE & DATA ====================
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    accounts = Array.isArray(parsed) ? parsed.map(item => ({
+                        id: String(item.id),
+                        name: String(item.name || ''),
+                        bank: String(item.bank || ''),
+                        number: normalizeAccountNumber(item.number),
+                        category: String(item.category || 'Lainnya'),
+                        note: String(item.note || ''),
+                        updatedAt: Number(item.updatedAt || Date.now()),
+                        deleted: Boolean(item.deleted)
+                    })) : [];
+                } else {
+                    accounts = [
+                        {
+                            id: 'sample-1',
+                            name: 'Contoh: Budi Santoso',
+                            bank: 'BCA',
+                            number: '08830123456',
+                            category: 'Pribadi',
+                            note: 'Rekening tabungan utama (Edit atau hapus contoh ini)',
+                            updatedAt: Date.now(),
+                            deleted: false
+                        },
+                        {
+                            id: 'sample-2',
+                            name: 'Contoh: PT Sumber Makmur',
+                            bank: 'Bank Mandiri',
+                            number: '1300098765432',
+                            category: 'Vendor/Supplier',
+                            note: 'Pembayaran invoice bahan baku',
+                            updatedAt: Date.now() - 1000,
+                            deleted: false
+                        }
+                    ];
+                    saveState({ skipAutoSync: true, markDirty: false });
+                }
+            } catch (err) {
+                console.error('Gagal memuat data:', err);
+                accounts = [];
+            }
+
+            isMasked = localStorage.getItem(STORAGE_KEYS.MASKED) === 'true';
+            updateMaskIcon();
+        }
+
+        function saveState(options = {}) {
+            const serialized = JSON.stringify(accounts);
+            localStorage.setItem(STORAGE_KEYS.ACCOUNTS, serialized);
+            writePersistentBackup(STORAGE_KEYS.ACCOUNTS, serialized);
+            updateBankFilterOptions();
+
+            const markDirty = options.markDirty !== false;
+            if (markDirty) {
+                setSyncMeta({ hasUnsyncedChanges: true });
+            }
+
+            if (!options.skipAutoSync) {
+                const syncCfg = getSyncConfig();
+                if (syncCfg.syncOnChange && syncCfg.url && syncCfg.token && navigator.onLine) {
+                    syncWithGoogleSheets({ silent: true });
+                }
+            }
+        }
+
+        // ==================== GOOGLE SHEETS SYNC ====================
+        function getSyncConfig() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.SYNC_CONFIG);
+                const parsed = raw ? JSON.parse(raw) : {};
+                // Migrate legacy "autoSync" flag smoothly: keep syncOnChange if previously enabled, default syncOnOpen to false
+                const syncOnChange = parsed.syncOnChange !== undefined
+                    ? Boolean(parsed.syncOnChange)
+                    : Boolean(parsed.autoSync);
+                const syncOnOpen = parsed.syncOnOpen !== undefined
+                    ? Boolean(parsed.syncOnOpen)
+                    : false;
+
+                return {
+                    url: String(parsed.url || '').trim(),
+                    token: String(parsed.token || '').trim(),
+                    syncOnChange,
+                    syncOnOpen
+                };
+            } catch {
+                return { url: '', token: '', syncOnChange: false, syncOnOpen: false };
+            }
+        }
+
+        function setSyncConfig(cfg) {
+            const serialized = JSON.stringify({
+                url: String(cfg.url || '').trim(),
+                token: String(cfg.token || '').trim(),
+                syncOnChange: Boolean(cfg.syncOnChange),
+                syncOnOpen: Boolean(cfg.syncOnOpen)
+            });
+            localStorage.setItem(STORAGE_KEYS.SYNC_CONFIG, serialized);
+            writePersistentBackup(STORAGE_KEYS.SYNC_CONFIG, serialized);
+            try {
+                const magicUrl = buildPersistentAppUrl();
+                history.replaceState(null, '', magicUrl);
+                initPwaSetup();
+            } catch {}
+        }
+
+        function getSyncMeta() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.SYNC_META);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return {
+                    lastSyncAt: parsed.lastSyncAt ? Number(parsed.lastSyncAt) : null,
+                    state: parsed.state || 'idle', // 'idle' | 'syncing' | 'success' | 'error'
+                    message: parsed.message || '',
+                    hasUnsyncedChanges: Boolean(parsed.hasUnsyncedChanges)
+                };
+            } catch {
+                return { lastSyncAt: null, state: 'idle', message: '', hasUnsyncedChanges: false };
+            }
+        }
+
+        function setSyncMeta(meta) {
+            const current = getSyncMeta();
+            const updated = { ...current, ...meta };
+            const serialized = JSON.stringify(updated);
+            localStorage.setItem(STORAGE_KEYS.SYNC_META, serialized);
+            writePersistentBackup(STORAGE_KEYS.SYNC_META, serialized);
+            renderSyncStatusUI();
+        }
+
+        function formatRelativeOrFullTime(timestamp) {
+            if (!timestamp) return 'Belum pernah';
+            try {
+                return new Date(timestamp).toLocaleString('id-ID', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+            } catch {
+                return new Date(timestamp).toISOString();
+            }
+        }
+
+        function populateSyncFormFromStorage() {
+            const cfg = getSyncConfig();
+            document.getElementById('sync-url-input').value = cfg.url;
+            document.getElementById('sync-token-input').value = cfg.token;
+            document.getElementById('sync-onchange-toggle').checked = cfg.syncOnChange;
+            document.getElementById('sync-onopen-toggle').checked = cfg.syncOnOpen;
+            renderSyncStatusUI();
+        }
+
+        function toggleTokenVisibility() {
+            const input = document.getElementById('sync-token-input');
+            const icon = document.getElementById('icon-token-eye');
+            const isPwd = input.type === 'password';
+            input.type = isPwd ? 'text' : 'password';
+            icon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
+            lucide.createIcons();
+        }
+
+        function saveSyncSettingsFromModal() {
+            const url = document.getElementById('sync-url-input').value.trim();
+            const token = document.getElementById('sync-token-input').value.trim();
+            const syncOnChange = document.getElementById('sync-onchange-toggle').checked;
+            const syncOnOpen = document.getElementById('sync-onopen-toggle').checked;
+
+            if (url && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(url)) {
+                showToast('Pastikan Web App URL berakhiran /exec dari Google Apps Script.');
+            }
+
+            setSyncConfig({ url, token, syncOnChange, syncOnOpen });
+            if (!url || !token) {
+                setSyncMeta({
+                    state: 'idle',
+                    message: 'Konfigurasi disimpan. Lengkapi URL & Token untuk sinkronisasi.'
+                });
+            } else {
+                setSyncMeta({
+                    state: 'idle',
+                    message: 'Konfigurasi tersimpan permanen di perangkat ini.'
+                });
+            }
+            showToast('Pengaturan sinkronisasi disimpan!');
+        }
+
+        function handleSyncNowButton() {
+            const urlInput = document.getElementById('sync-url-input');
+            const tokenInput = document.getElementById('sync-token-input');
+            const onChangeToggle = document.getElementById('sync-onchange-toggle');
+            const onOpenToggle = document.getElementById('sync-onopen-toggle');
+
+            if (urlInput && tokenInput && onChangeToggle && onOpenToggle) {
+                setSyncConfig({
+                    url: urlInput.value.trim(),
+                    token: tokenInput.value.trim(),
+                    syncOnChange: onChangeToggle.checked,
+                    syncOnOpen: onOpenToggle.checked
+                });
+            }
+
+            syncWithGoogleSheets({ silent: false });
+        }
+
+        function renderSyncStatusUI() {
+            const cfg = getSyncConfig();
+            const meta = getSyncMeta();
+            const isConfigured = Boolean(cfg.url && cfg.token);
+
+            // Header quick sync button & subtitle
+            const btnHeaderSync = document.getElementById('btn-header-sync');
+            const unsyncedDot = document.getElementById('unsynced-dot');
+            const subtitleEl = document.getElementById('header-sync-subtitle');
+            if (btnHeaderSync) {
+                if (isConfigured) {
+                    btnHeaderSync.classList.remove('hidden');
+                } else {
+                    btnHeaderSync.classList.add('hidden');
+                }
+            }
+            if (unsyncedDot) {
+                if (isConfigured && meta.hasUnsyncedChanges && !isSyncing) {
+                    unsyncedDot.classList.remove('hidden');
+                } else {
+                    unsyncedDot.classList.add('hidden');
+                }
+            }
+            if (subtitleEl) {
+                if (!isConfigured) {
+                    subtitleEl.textContent = 'Penyimpan Rekening Offline-First';
+                } else if (meta.hasUnsyncedChanges) {
+                    subtitleEl.textContent = 'Tersimpan lokal • Ada perubahan belum di-sync';
+                } else if (meta.lastSyncAt) {
+                    subtitleEl.textContent = `Tersinkron: ${formatRelativeOrFullTime(meta.lastSyncAt)}`;
+                } else {
+                    subtitleEl.textContent = 'Siap sinkronisasi cloud';
+                }
+            }
+
+            // Modal status badge, time, message, and button state
+            const badge = document.getElementById('sync-status-badge');
+            const lastTimeEl = document.getElementById('sync-last-time');
+            const msgEl = document.getElementById('sync-status-message');
+            const btnSyncNow = document.getElementById('btn-sync-now');
+            const labelSyncNow = document.getElementById('label-sync-now');
+            const iconSyncNow = document.getElementById('icon-sync-now');
+            const iconHeaderSync = document.getElementById('icon-header-sync');
+
+            if (lastTimeEl) {
+                lastTimeEl.textContent = formatRelativeOrFullTime(meta.lastSyncAt);
+            }
+
+            if (btnSyncNow) {
+                btnSyncNow.disabled = isSyncing;
+            }
+            if (labelSyncNow) {
+                labelSyncNow.textContent = isSyncing ? 'Menyinkronkan...' : 'Sync Sekarang';
+            }
+            if (iconSyncNow) {
+                if (isSyncing) iconSyncNow.classList.add('animate-spin');
+                else iconSyncNow.classList.remove('animate-spin');
+            }
+            if (iconHeaderSync) {
+                if (isSyncing) iconHeaderSync.classList.add('animate-spin');
+                else iconHeaderSync.classList.remove('animate-spin');
+            }
+
+            if (!badge || !msgEl) return;
+
+            if (isSyncing || meta.state === 'syncing') {
+                badge.textContent = 'Menyinkronkan...';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 shrink-0';
+                msgEl.className = 'text-blue-600 dark:text-blue-400 font-medium break-words';
+                msgEl.textContent = meta.message || 'Mengambil & menggabungkan data dengan Google Sheets...';
+            } else if (!isConfigured) {
+                badge.textContent = 'Belum dikonfigurasi';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0';
+                msgEl.className = 'text-slate-600 dark:text-slate-300 break-words';
+                msgEl.textContent = meta.message || 'Masukkan Web App URL dan Secret Token Google Apps Script Anda.';
+            } else if (meta.state === 'error') {
+                badge.textContent = 'Gagal Sync';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400 shrink-0';
+                msgEl.className = 'text-red-600 dark:text-red-400 font-medium break-words';
+                msgEl.textContent = meta.message || 'Terjadi kesalahan saat sinkronisasi.';
+            } else if (meta.hasUnsyncedChanges) {
+                badge.textContent = 'Perubahan Lokal';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 shrink-0';
+                msgEl.className = 'text-amber-700 dark:text-amber-300 break-words';
+                msgEl.textContent = 'Ada perubahan lokal yang belum disinkronkan ke Google Sheets.';
+            } else if (meta.state === 'success') {
+                badge.textContent = 'Tersinkron';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 shrink-0';
+                msgEl.className = 'text-emerald-700 dark:text-emerald-400 break-words';
+                msgEl.textContent = meta.message || 'Data selaras dengan Google Sheets.';
+            } else {
+                badge.textContent = 'Siap Sync';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0';
+                msgEl.className = 'text-slate-600 dark:text-slate-300 break-words';
+                msgEl.textContent = meta.message || 'Konfigurasi aktif. Tekan "Sync Sekarang" kapan saja untuk menyelaraskan data.';
+            }
+        }
+
+        // Normalize remote sheet/API row into canonical account record
+        function normalizeRemoteAccount(raw) {
+            if (!raw || !raw.id) return null;
+            const deletedVal = raw.deleted === true || String(raw.deleted).toLowerCase() === 'true' || raw.deleted === 1;
+            return {
+                id: String(raw.id).trim(),
+                name: String(raw.name ?? raw.nama ?? '').trim(),
+                bank: String(raw.bank ?? '').trim(),
+                number: normalizeAccountNumber(raw.number ?? raw.norek ?? ''),
+                category: String(raw.category ?? raw.kategori ?? 'Lainnya').trim() || 'Lainnya',
+                note: String(raw.note ?? raw.catatan ?? '').trim(),
+                updatedAt: Number(raw.updatedAt || 0),
+                deleted: deletedVal
+            };
+        }
+
+        // Merge local and remote lists by latest updatedAt timestamp, preserving soft-deletes
+        function mergeAccountsByTimestamp(localList, remoteList) {
+            const mergedMap = new Map();
+
+            const allCandidates = [
+                ...(Array.isArray(localList) ? localList : []),
+                ...(Array.isArray(remoteList) ? remoteList.map(normalizeRemoteAccount).filter(Boolean) : [])
+            ];
+
+            allCandidates.forEach(item => {
+                if (!item.id) return;
+                const candidate = {
+                    id: String(item.id),
+                    name: String(item.name || ''),
+                    bank: String(item.bank || ''),
+                    number: normalizeAccountNumber(item.number),
+                    category: String(item.category || 'Lainnya'),
+                    note: String(item.note || ''),
+                    updatedAt: Number(item.updatedAt || 0),
+                    deleted: Boolean(item.deleted)
+                };
+
+                const existing = mergedMap.get(candidate.id);
+                if (!existing) {
+                    mergedMap.set(candidate.id, candidate);
+                } else {
+                    if (candidate.updatedAt > existing.updatedAt) {
+                        mergedMap.set(candidate.id, candidate);
+                    } else if (candidate.updatedAt === existing.updatedAt && candidate.deleted) {
+                        mergedMap.set(candidate.id, { ...existing, deleted: true });
+                    }
+                }
+            });
+
+            return Array.from(mergedMap.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        }
+
+        async function syncWithGoogleSheets({ silent = false } = {}) {
+            if (isSyncing) return;
+
+            const cfg = getSyncConfig();
+            if (!cfg.url || !cfg.token) {
+                const msg = 'Harap isi Web App URL dan Secret Token terlebih dahulu.';
+                setSyncMeta({ state: 'error', message: msg });
+                if (!silent) showToast(msg);
+                return;
+            }
+
+            if (!navigator.onLine) {
+                const msg = 'Perangkat sedang offline. Data tetap tersimpan lokal dan dapat disinkronkan saat online.';
+                setSyncMeta({ state: 'error', message: msg });
+                if (!silent) showToast('Tidak ada koneksi internet.');
+                return;
+            }
+
+            isSyncing = true;
+            setSyncMeta({ state: 'syncing', message: 'Mengambil data terbaru dari Google Sheets...' });
+
+            try {
+                // 1. PULL remote records
+                const separator = cfg.url.includes('?') ? '&' : '?';
+                const pullUrl = `${cfg.url}${separator}token=${encodeURIComponent(cfg.token)}&_t=${Date.now()}`;
+                const getRes = await fetch(pullUrl, { method: 'GET', cache: 'no-store' });
+
+                if (!getRes.ok) {
+                    throw new Error(`HTTP ${getRes.status} saat mengambil data`);
+                }
+
+                const getJson = await getRes.json();
+                if (getJson.status !== 'ok') {
+                    throw new Error(getJson.message || 'Respons tidak valid dari Google Apps Script');
+                }
+
+                // 2. MERGE local & remote records using updatedAt & soft-delete flag
+                const merged = mergeAccountsByTimestamp(accounts, getJson.data || []);
+
+                // Prepare payload with both English and Indonesian keys for compatibility with sheet headers
+                const payloadItems = merged.map(item => ({
+                    id: String(item.id),
+                    name: String(item.name),
+                    nama: String(item.name),
+                    bank: String(item.bank),
+                    number: normalizeAccountNumber(item.number),
+                    norek: normalizeAccountNumber(item.number),
+                    category: String(item.category || 'Lainnya'),
+                    kategori: String(item.category || 'Lainnya'),
+                    note: String(item.note || ''),
+                    catatan: String(item.note || ''),
+                    updatedAt: Number(item.updatedAt || Date.now()),
+                    deleted: Boolean(item.deleted)
+                }));
+
+                // 3. PUSH merged state back to Google Sheets using text/plain to avoid CORS preflight issues
+                const postRes = await fetch(cfg.url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        token: cfg.token,
+                        data: payloadItems
+                    })
+                });
+
+                if (!postRes.ok) {
+                    throw new Error(`HTTP ${postRes.status} saat mengirim pembaruan`);
+                }
+
+                const postJson = await postRes.json();
+                if (postJson.status !== 'ok') {
+                    throw new Error(postJson.message || 'Gagal menyimpan perubahan ke Google Sheets');
+                }
+
+                // Persist merged data locally without marking dirty or triggering loop
+                accounts = merged;
+                saveState({ skipAutoSync: true, markDirty: false });
+                updateBankFilterOptions();
+                renderAccounts();
+
+                const activeCount = getActiveAccounts().length;
+                const nowTs = Date.now();
+                isSyncing = false;
+                setSyncMeta({
+                    lastSyncAt: nowTs,
+                    state: 'success',
+                    hasUnsyncedChanges: false,
+                    message: `Sinkronisasi berhasil (${activeCount} rekening aktif).`
+                });
+
+                if (!silent) {
+                    showToast('Sinkronisasi Google Sheets berhasil!');
+                }
+            } catch (err) {
+                console.error('Google Sheets sync error:', err);
+                isSyncing = false;
+                const errMsg = err && err.message ? err.message : 'Gagal terhubung ke Google Sheets.';
+                setSyncMeta({
+                    state: 'error',
+                    message: `Gagal: ${errMsg}`
+                });
+                if (!silent) {
+                    showToast('Sinkronisasi gagal. Periksa URL/Token di Pengaturan.');
+                }
+            }
+        }
+
+        // ==================== SECURITY PIN LOCK ====================
+        function checkSecurityLock() {
+            const savedPin = localStorage.getItem(STORAGE_KEYS.PIN);
+            const btnLockNow = document.getElementById('btn-lock-now');
+            const badge = document.getElementById('pin-status-badge');
+            const btnRemove = document.getElementById('btn-remove-pin');
+
+            if (savedPin && savedPin.length === 4) {
+                btnLockNow.classList.remove('hidden');
+                badge.textContent = 'Aktif';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400';
+                btnRemove.classList.remove('hidden');
+                lockApp();
+            } else {
+                btnLockNow.classList.add('hidden');
+                badge.textContent = 'Nonaktif';
+                badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+                btnRemove.classList.add('hidden');
+            }
+        }
+
+        function lockApp() {
+            const savedPin = localStorage.getItem(STORAGE_KEYS.PIN);
+            if (!savedPin) return;
+            currentPinInput = '';
+            updatePinDots();
+            document.getElementById('lock-subtitle').textContent = 'Masukkan 4 digit PIN keamanan Anda';
+            document.getElementById('lock-subtitle').classList.remove('text-red-400');
+            document.getElementById('lock-screen').classList.remove('hidden');
+        }
+
+        function enterPinDigit(digit) {
+            if (currentPinInput.length >= 4) return;
+            currentPinInput += digit;
+            updatePinDots();
+
+            if (currentPinInput.length === 4) {
+                const savedPin = localStorage.getItem(STORAGE_KEYS.PIN);
+                if (currentPinInput === savedPin) {
+                    setTimeout(() => {
+                        document.getElementById('lock-screen').classList.add('hidden');
+                        currentPinInput = '';
+                        updatePinDots();
+                    }, 120);
+                } else {
+                    const dotsEl = document.getElementById('pin-dots');
+                    const subEl = document.getElementById('lock-subtitle');
+                    dotsEl.classList.add('animate-shake');
+                    subEl.textContent = 'PIN salah, silakan coba lagi';
+                    subEl.classList.add('text-red-400');
+                    setTimeout(() => {
+                        dotsEl.classList.remove('animate-shake');
+                        currentPinInput = '';
+                        updatePinDots();
+                    }, 450);
+                }
+            }
+        }
+
+        function backspacePin() {
+            if (currentPinInput.length > 0) {
+                currentPinInput = currentPinInput.slice(0, -1);
+                updatePinDots();
+            }
+        }
+
+        function updatePinDots() {
+            const dots = document.getElementById('pin-dots').children;
+            for (let i = 0; i < 4; i++) {
+                if (i < currentPinInput.length) {
+                    dots[i].classList.add('bg-blue-500', 'border-blue-500', 'scale-110');
+                    dots[i].classList.remove('border-slate-600');
+                } else {
+                    dots[i].classList.remove('bg-blue-500', 'border-blue-500', 'scale-110');
+                    dots[i].classList.add('border-slate-600');
+                }
+            }
+        }
+
+        function savePin() {
+            const input = document.getElementById('new-pin-input');
+            const val = input.value.trim();
+            if (!/^\d{4}$/.test(val)) {
+                showToast('PIN harus terdiri dari tepat 4 angka!');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.PIN, val);
+            writePersistentBackup(STORAGE_KEYS.PIN, val);
+            input.value = '';
+            checkSecurityLock();
+            document.getElementById('lock-screen').classList.add('hidden');
+            showToast('PIN keamanan berhasil diaktifkan!');
+        }
+
+        function removePin() {
+            localStorage.removeItem(STORAGE_KEYS.PIN);
+            writePersistentBackup(STORAGE_KEYS.PIN, '');
+            checkSecurityLock();
+            showToast('PIN keamanan dinonaktifkan.');
+        }
+
+        // ==================== MASKING & CLIPBOARD ====================
+        function toggleMasking() {
+            isMasked = !isMasked;
+            localStorage.setItem(STORAGE_KEYS.MASKED, isMasked);
+            updateMaskIcon();
+            renderAccounts();
+            showToast(isMasked ? 'Nomor rekening disembunyikan' : 'Nomor rekening ditampilkan');
+        }
+
+        function updateMaskIcon() {
+            const icon = document.getElementById('icon-mask');
+            icon.setAttribute('data-lucide', isMasked ? 'eye-off' : 'eye');
+            lucide.createIcons();
+        }
+
+        function formatAccountNumber(num, masked) {
+            const clean = normalizeAccountNumber(num);
+            if (!masked) return clean;
+            if (clean.length <= 4) return '••••';
+            const visibleTail = clean.slice(-4);
+            const hiddenPart = '•'.repeat(Math.min(clean.length - 4, 8));
+            return `${hiddenPart}${visibleTail}`;
+        }
+
+        function copyText(text, customMsg = 'Nomor rekening disalin!') {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast(customMsg);
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(() => showToast(customMsg));
+                }
+            } catch (err) {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(() => showToast(customMsg));
+                }
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyAccountNumber(id) {
+            const acc = accounts.find(a => a.id === id && !a.deleted);
+            if (!acc) return;
+            copyText(acc.number, `No. Rekening ${acc.bank} disalin!`);
+        }
+
+        function copyFullDetail(id) {
+            const acc = accounts.find(a => a.id === id && !a.deleted);
+            if (!acc) return;
+            const formatted = `${acc.bank} - ${acc.number} a.n. ${acc.name}`;
+            copyText(formatted, 'Detail lengkap rekening disalin!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = msg;
+
+            toast.classList.remove('opacity-0', 'translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-3');
+            }, 2400);
+        }
+
+        // ==================== SEARCH & FILTER ====================
+        function handleSearch() {
+            const query = document.getElementById('search-input').value;
+            const clearBtn = document.getElementById('btn-clear-search');
+            if (query.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderAccounts();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('btn-clear-search').classList.add('hidden');
+            renderAccounts();
+        }
+
+        function setCategoryFilter(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-pill').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'cat-pill active px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0';
+                } else {
+                    btn.className = 'cat-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0';
+                }
+            });
+            renderAccounts();
+        }
+
+        function updateBankFilterOptions() {
+            const select = document.getElementById('bank-filter');
+            const currentVal = select.value;
+            const activeList = getActiveAccounts();
+            const uniqueBanks = [...new Set(activeList.map(a => a.bank.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+            select.innerHTML = '<option value="ALL">Semua Bank / E-Wallet</option>';
+            uniqueBanks.forEach(bank => {
+                const opt = document.createElement('option');
+                opt.value = bank;
+                opt.textContent = bank;
+                select.appendChild(opt);
+            });
+
+            if (uniqueBanks.includes(currentVal)) {
+                select.value = currentVal;
+            } else {
+                select.value = 'ALL';
+            }
+        }
+
+        function getBankBadgeStyle(bankName) {
+            const key = bankName.toLowerCase().trim();
+            for (const [k, cls] of Object.entries(BANK_COLORS)) {
+                if (key === k || key.includes(k)) return cls;
+            }
+            return 'bg-slate-800 text-white dark:bg-slate-700 dark:text-slate-100';
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // ==================== RENDER ACCOUNTS ====================
+        function renderAccounts() {
+            const grid = document.getElementById('accounts-grid');
+            const emptyState = document.getElementById('empty-state');
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            const bankFilter = document.getElementById('bank-filter').value;
+
+            const activeList = getActiveAccounts();
+            document.getElementById('count-all').textContent = activeList.length;
+
+            const filtered = activeList.filter(acc => {
+                const matchCategory = currentCategory === 'ALL' || acc.category === currentCategory;
+                const matchBank = bankFilter === 'ALL' || acc.bank.trim() === bankFilter;
+                const matchQuery = !query || 
+                    acc.name.toLowerCase().includes(query) ||
+                    acc.bank.toLowerCase().includes(query) ||
+                    acc.number.toLowerCase().includes(query) ||
+                    (acc.note && acc.note.toLowerCase().includes(query));
+                return matchCategory && matchBank && matchQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                if (activeList.length > 0) {
+                    document.getElementById('empty-title').textContent = 'Tidak ada rekening yang cocok';
+                    document.getElementById('empty-desc').textContent = 'Coba ubah kata kunci pencarian atau reset filter kategori/bank.';
+                } else {
+                    document.getElementById('empty-title').textContent = 'Belum ada nomor rekening tersimpan';
+                    document.getElementById('empty-desc').textContent = 'Simpan nomor rekening bank atau e-wallet Anda agar mudah disalin kapan saja, bahkan tanpa koneksi internet.';
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            grid.innerHTML = filtered.map(acc => {
+                const badgeStyle = getBankBadgeStyle(acc.bank);
+                const displayNumber = formatAccountNumber(acc.number, isMasked);
+                const safeName = escapeHtml(acc.name);
+                const safeBank = escapeHtml(acc.bank);
+                const safeCat = escapeHtml(acc.category || 'Lainnya');
+                const safeNote = escapeHtml(acc.note);
+
+                return `
+                <div class="card-hover bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4">
+                    <div>
+                        <!-- Top Row: Bank Badge, Category & Action Menu -->
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide uppercase ${badgeStyle}">
+                                    ${safeBank}
+                                </span>
+                                <span class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    ${safeCat}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="openAccountModal('${acc.id}')" title="Edit Rekening" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDelete('${acc.id}')" title="Hapus Rekening" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Account Holder Name -->
+                        <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-snug mb-1">
+                            ${safeName}
+                        </h3>
+
+                        <!-- Account Number Box -->
+                        <div class="mt-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                            <span class="font-mono text-base sm:text-lg font-semibold tracking-wider text-slate-800 dark:text-slate-100 select-all truncate">
+                                ${displayNumber}
+                            </span>
+                            <button onclick="copyAccountNumber('${acc.id}')" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-medium shadow-sm transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span>Salin</span>
+                            </button>
+                        </div>
+
+                        <!-- Optional Note -->
+                        ${safeNote ? `
+                        <p class="mt-2.5 text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+                            <i data-lucide="sticky-note" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400"></i>
+                            <span>${safeNote}</span>
+                        </p>
+                        ` : ''}
+                    </div>
+
+                    <!-- Footer: Copy Full Info -->
+                    <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                        <span class="text-[11px] text-slate-400">Siap transfer</span>
+                        <button onclick="copyFullDetail('${acc.id}')" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                            <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+                            <span>Salin Detail Lengkap</span>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== ADD / EDIT / DELETE MODALS ====================
+        function openAccountModal(id = null) {
+            const modal = document.getElementById('account-modal');
+            const title = document.getElementById('modal-title');
+            const form = document.getElementById('account-form');
+            form.reset();
+
+            if (id) {
+                const acc = accounts.find(a => a.id === id && !a.deleted);
+                if (!acc) return;
+                title.textContent = 'Edit Rekening';
+                document.getElementById('acc-id').value = acc.id;
+                document.getElementById('acc-name').value = acc.name;
+                document.getElementById('acc-bank').value = acc.bank;
+                document.getElementById('acc-number').value = normalizeAccountNumber(acc.number);
+                document.getElementById('acc-category').value = acc.category || 'Pribadi';
+                document.getElementById('acc-note').value = acc.note || '';
+            } else {
+                title.textContent = 'Tambah Rekening Baru';
+                document.getElementById('acc-id').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('acc-name').focus(), 100);
+        }
+
+        function closeAccountModal() {
+            const modal = document.getElementById('account-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveAccount(e) {
+            e.preventDefault();
+            const id = document.getElementById('acc-id').value;
+            const name = document.getElementById('acc-name').value.trim();
+            const bank = document.getElementById('acc-bank').value.trim();
+            const number = normalizeAccountNumber(document.getElementById('acc-number').value);
+            const category = document.getElementById('acc-category').value;
+            const note = document.getElementById('acc-note').value.trim();
+            const nowTs = Date.now();
+
+            if (!name || !bank || !number) return;
+
+            if (id) {
+                const idx = accounts.findIndex(a => a.id === id);
+                if (idx !== -1) {
+                    accounts[idx] = {
+                        ...accounts[idx],
+                        name,
+                        bank,
+                        number,
+                        category,
+                        note,
+                        updatedAt: nowTs,
+                        deleted: false
+                    };
+                }
+                showToast('Perubahan rekening disimpan!');
+            } else {
+                const newAcc = {
+                    id: 'rek-' + nowTs + '-' + Math.random().toString(36).substring(2, 6),
+                    name,
+                    bank,
+                    number,
+                    category,
+                    note,
+                    updatedAt: nowTs,
+                    deleted: false
+                };
+                accounts.unshift(newAcc);
+                showToast('Rekening baru berhasil ditambahkan!');
+            }
+
+            saveState();
+            renderAccounts();
+            closeAccountModal();
+        }
+
+        function confirmDelete(id) {
+            const acc = accounts.find(a => a.id === id && !a.deleted);
+            if (!acc) return;
+            deleteTargetId = id;
+            document.getElementById('confirm-desc').textContent = `Anda akan menghapus rekening ${acc.bank} (${acc.number}) atas nama ${acc.name}.`;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            document.getElementById('btn-confirm-delete').onclick = () => {
+                const nowTs = Date.now();
+                accounts = accounts.map(item =>
+                    item.id === deleteTargetId
+                        ? { ...item, deleted: true, updatedAt: nowTs }
+                        : item
+                );
+                saveState();
+                renderAccounts();
+                closeConfirmModal();
+                showToast('Rekening berhasil dihapus.');
+            };
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            deleteTargetId = null;
+        }
+
+        // ==================== SETTINGS, EXPORT & IMPORT ====================
+        function openSettingsModal() {
+            populateSyncFormFromStorage();
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function exportData(format) {
+            const activeList = getActiveAccounts();
+            if (activeList.length === 0) {
+                showToast('Tidak ada data untuk diekspor.');
+                return;
+            }
+
+            const dateStr = new Date().toISOString().slice(0, 10);
+            let content = '';
+            let mimeType = '';
+            let fileName = '';
+
+            if (format === 'json') {
+                content = JSON.stringify(activeList, null, 2);
+                mimeType = 'application/json';
+                fileName = `BrankasRek_Backup_${dateStr}.json`;
+            } else {
+                const headers = ['Nama Pemilik', 'Nama Bank', 'Nomor Rekening', 'Kategori', 'Catatan'];
+                const rows = activeList.map(a => [
+                    `"${(a.name || '').replace(/"/g, '""')}"`,
+                    `"${(a.bank || '').replace(/"/g, '""')}"`,
+                    `"${normalizeAccountNumber(a.number).replace(/"/g, '""')}"`,
+                    `"${(a.category || '').replace(/"/g, '""')}"`,
+                    `"${(a.note || '').replace(/"/g, '""')}"`
+                ].join(','));
+                content = [headers.join(','), ...rows].join('\n');
+                mimeType = 'text/csv;charset=utf-8;';
+                fileName = `BrankasRek_Backup_${dateStr}.csv`;
+            }
+
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`Backup ${format.toUpperCase()} berhasil diunduh!`);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result;
+                    let importedRecords = [];
+                    const nowTs = Date.now();
+
+                    if (file.name.toLowerCase().endsWith('.json')) {
+                        const parsed = JSON.parse(text);
+                        const rawName = item => item.name ?? item.nama;
+                        const rawBank = item => item.bank;
+                        const rawNum = item => item.number ?? item.norek;
+                        if (Array.isArray(parsed)) {
+                            importedRecords = parsed.filter(item => rawName(item) && rawBank(item) && rawNum(item) !== undefined).map((item, idx) => ({
+                                id: String(item.id || ('rek-' + nowTs + '-' + idx + '-' + Math.random().toString(36).substring(2, 6))),
+                                name: String(rawName(item)).trim(),
+                                bank: String(rawBank(item)).trim(),
+                                number: normalizeAccountNumber(rawNum(item)),
+                                category: String(item.category ?? item.kategori ?? 'Lainnya').trim() || 'Lainnya',
+                                note: String(item.note ?? item.catatan ?? '').trim(),
+                                updatedAt: Number(item.updatedAt || nowTs),
+                                deleted: Boolean(item.deleted)
+                            }));
+                        }
+                    } else if (file.name.toLowerCase().endsWith('.csv')) {
+                        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+                        const startIdx = lines[0].toLowerCase().includes('nama') ? 1 : 0;
+                        for (let i = startIdx; i < lines.length; i++) {
+                            const cols = parseCsvLine(lines[i]);
+                            if (cols.length >= 3 && cols[0] && cols[1] && cols[2]) {
+                                importedRecords.push({
+                                    id: 'rek-' + nowTs + '-' + i,
+                                    name: cols[0].trim(),
+                                    bank: cols[1].trim(),
+                                    number: normalizeAccountNumber(cols[2]),
+                                    category: (cols[3] && cols[3].trim()) || 'Lainnya',
+                                    note: (cols[4] && cols[4].trim()) || '',
+                                    updatedAt: nowTs,
+                                    deleted: false
+                                });
+                            }
+                        }
+                    }
+
+                    if (importedRecords.length === 0) {
+                        showToast('Format file tidak valid atau data kosong.');
+                        return;
+                    }
+
+                    let addedCount = 0;
+                    importedRecords.forEach(imp => {
+                        const exists = accounts.some(a => !a.deleted && a.bank.toLowerCase() === imp.bank.toLowerCase() && a.number === imp.number);
+                        if (!exists) {
+                            accounts.unshift(imp);
+                            addedCount++;
+                        }
+                    });
+
+                    saveState();
+                    renderAccounts();
+                    closeSettingsModal();
+                    showToast(`${addedCount} rekening baru berhasil diimpor!`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal membaca file backup.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseCsvLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current);
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current);
+            return result;
+        }
+    </script>
+</body>
+</html>
